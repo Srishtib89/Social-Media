@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>@justsrish — Social Media Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #21263a;
+    --border: #2e3347;
+    --accent: #6c8ef7;
+    --accent2: #a78bfa;
+    --green: #34d399;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --card-radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 240px; min-height: 100vh; background: var(--surface);
+    border-right: 1px solid var(--border); position: fixed; top: 0; left: 0;
+    display: flex; flex-direction: column; padding: 24px 0; z-index: 100;
+  }
+  .sidebar-logo { padding: 0 20px 24px; border-bottom: 1px solid var(--border); }
+  .sidebar-logo h2 { font-size: 15px; font-weight: 700; color: var(--accent); }
+  .sidebar-logo p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .nav-section { padding: 16px 12px 4px; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 600; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 20px;
+    font-size: 13px; color: var(--muted); cursor: pointer; border-radius: 0;
+    transition: all 0.15s; text-decoration: none; border-left: 3px solid transparent;
+  }
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(108,142,247,0.08); font-weight: 600; }
+  .nav-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+  /* MAIN */
+  .main { margin-left: 240px; flex: 1; padding: 28px 32px; min-height: 100vh; }
+  .page-header { margin-bottom: 28px; }
+  .page-header h1 { font-size: 22px; font-weight: 700; }
+  .page-header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .last-updated { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; margin-left: 8px; }
+  .badge-green { background: rgba(52,211,153,0.15); color: var(--green); }
+  .badge-yellow { background: rgba(251,191,36,0.15); color: var(--yellow); }
+  .badge-red { background: rgba(248,113,113,0.15); color: var(--red); }
+  .badge-blue { background: rgba(108,142,247,0.15); color: var(--accent); }
+
+  /* SECTIONS */
+  .section { margin-bottom: 36px; display: none; }
+  .section.active { display: block; }
+  .section-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .section-title .icon { font-size: 18px; }
+
+  /* GRID */
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 20px; }
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .grid-1-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-bottom: 20px; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 20px; }
+  .card-sm { padding: 16px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 20px; }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .stat-value { font-size: 28px; font-weight: 800; line-height: 1; }
+  .stat-value.sm { font-size: 22px; }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 4px; }
+  .stat-sub .up { color: var(--green); }
+  .stat-sub .down { color: var(--red); }
+  .stat-sub .neutral { color: var(--yellow); }
+  .card-title { font-size: 13px; font-weight: 700; margin-bottom: 14px; color: var(--text); }
+  .card-title.lg { font-size: 15px; }
+
+  /* CHART CONTAINER */
+  .chart-wrap { position: relative; width: 100%; }
+  .chart-wrap canvas { max-height: 240px; }
+  .chart-wrap.tall canvas { max-height: 320px; }
+  .chart-wrap.sm canvas { max-height: 180px; }
+
+  /* TABLES */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  td { padding: 11px 12px; border-bottom: 1px solid rgba(46,51,71,0.5); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .tbl-val { font-weight: 700; }
+  .tbl-muted { color: var(--muted); font-size: 12px; }
+
+  /* SCORE BAR */
+  .score-bar-wrap { display: flex; align-items: center; gap: 10px; }
+  .score-bar-bg { flex: 1; height: 6px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s; }
+  .score-num { font-size: 13px; font-weight: 700; width: 28px; text-align: right; }
+
+  /* PILL */
+  .pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .pill-green { background: rgba(52,211,153,0.12); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+  .pill-red { background: rgba(248,113,113,0.12); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .pill-yellow { background: rgba(251,191,36,0.12); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+  .pill-blue { background: rgba(108,142,247,0.12); color: var(--accent); border: 1px solid rgba(108,142,247,0.2); }
+  .pill-purple { background: rgba(167,139,250,0.12); color: var(--accent2); border: 1px solid rgba(167,139,250,0.2); }
+
+  /* INSIGHT BOX */
+  .insight { background: rgba(108,142,247,0.07); border: 1px solid rgba(108,142,247,0.2); border-left: 3px solid var(--accent); border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.6; margin-top: 12px; }
+  .insight strong { color: var(--accent); }
+  .insight-red { background: rgba(248,113,113,0.07); border-color: rgba(248,113,113,0.2); border-left-color: var(--red); }
+  .insight-red strong { color: var(--red); }
+  .insight-green { background: rgba(52,211,153,0.07); border-color: rgba(52,211,153,0.2); border-left-color: var(--green); }
+  .insight-green strong { color: var(--green); }
+  .insight-yellow { background: rgba(251,191,36,0.07); border-color: rgba(251,191,36,0.2); border-left-color: var(--yellow); }
+  .insight-yellow strong { color: var(--yellow); }
+
+  /* FUNNEL */
+  .funnel-step { display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 4px; border-radius: 8px; background: var(--surface2); }
+  .funnel-label { flex: 1; font-size: 13px; }
+  .funnel-val { font-weight: 800; font-size: 16px; }
+  .funnel-pct { font-size: 11px; color: var(--muted); }
+  .funnel-bar { height: 4px; border-radius: 2px; margin-top: 4px; }
+  .funnel-arrow { color: var(--muted); font-size: 12px; text-align: center; padding: 2px 0; }
+
+  /* PRIORITY TAG */
+  .p0 { color: var(--red); font-weight: 800; }
+  .p1 { color: var(--orange); font-weight: 700; }
+  .p2 { color: var(--yellow); font-weight: 700; }
+  .p3 { color: var(--green); font-weight: 600; }
+
+  /* TOP POSTS */
+  .post-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .post-row:last-child { border-bottom: none; }
+  .post-rank { font-size: 18px; font-weight: 900; color: var(--muted); width: 24px; text-align: center; }
+  .post-info { flex: 1; }
+  .post-title { font-size: 13px; font-weight: 600; }
+  .post-type { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .post-stats { text-align: right; }
+  .post-views { font-size: 16px; font-weight: 800; }
+  .post-eng { font-size: 11px; color: var(--muted); }
+
+  /* TIMELINE */
+  .timeline-item { display: flex; gap: 14px; padding-bottom: 20px; position: relative; }
+  .timeline-item:last-child { padding-bottom: 0; }
+  .timeline-line { width: 2px; background: var(--border); position: absolute; left: 11px; top: 22px; bottom: 0; }
+  .timeline-dot { width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; z-index: 1; }
+  .timeline-content { flex: 1; }
+  .timeline-title { font-size: 14px; font-weight: 700; }
+  .timeline-period { font-size: 11px; color: var(--muted); }
+  .timeline-body { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .grid-4 { grid-template-columns: repeat(2,1fr); }
+    .grid-3 { grid-template-columns: repeat(2,1fr); }
+    .grid-2-1, .grid-1-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <h2>@justsrish</h2>
+    <p>Analytics Dashboard · Apr 2026</p>
+  </div>
+  <div class="nav-section">Overview</div>
+  <a class="nav-item active" onclick="show('performance')"><span class="nav-dot"></span>Performance Analysis</a>
+  <a class="nav-item" onclick="show('benchmark')"><span class="nav-dot"></span>Benchmarking</a>
+  <a class="nav-item" onclick="show('distribution')"><span class="nav-dot"></span>Distribution Patterns</a>
+  <div class="nav-section">Audience</div>
+  <a class="nav-item" onclick="show('community')"><span class="nav-dot"></span>Community Engagement</a>
+  <a class="nav-item" onclick="show('synergy')"><span class="nav-dot"></span>Audience Synergy</a>
+  <a class="nav-item" onclick="show('culture')"><span class="nav-dot"></span>Community Culture</a>
+  <div class="nav-section">Content & Revenue</div>
+  <a class="nav-item" onclick="show('content')"><span class="nav-dot"></span>Content Strategy</a>
+  <a class="nav-item" onclick="show('conversion')"><span class="nav-dot"></span>Conversion Analysis</a>
+  <a class="nav-item" onclick="show('roi')"><span class="nav-dot"></span>ROI Assessment</a>
+  <div class="nav-section">Growth</div>
+  <a class="nav-item" onclick="show('retention')"><span class="nav-dot"></span>Growth & Retention</a>
+  <a class="nav-item" onclick="show('impact')"><span class="nav-dot"></span>Impact Measurement</a>
+  <a class="nav-item" onclick="show('strategy')"><span class="nav-dot"></span>Strategy Development</a>
+</nav>
+
+<main class="main">
+
+<!-- ═══════════════════════ 1. PERFORMANCE ANALYSIS ═══════════════════════ -->
+<div class="section active" id="sec-performance">
+  <div class="page-header">
+    <h1>Performance Analysis <span class="badge badge-yellow">30-Day Snapshot</span></h1>
+    <p>Instagram account metrics for @justsrish — data pulled April 2026</p>
+  </div>
+
+  <div class="grid-4">
+    <div class="stat-card">
+      <div class="stat-label">Total Views (30d)</div>
+      <div class="stat-value" style="color:var(--accent)">116.8K</div>
+      <div class="stat-sub"><span class="up">↑</span> 95.9% from non-followers</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Accounts Reached</div>
+      <div class="stat-value" style="color:var(--accent2)">86.2K</div>
+      <div class="stat-sub"><span class="neutral">→</span> 1.3% visit profile</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Interactions</div>
+      <div class="stat-value" style="color:var(--green)">8,039</div>
+      <div class="stat-sub"><span class="up">↑</span> 60.5% from non-followers</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Followers</div>
+      <div class="stat-value" style="color:var(--yellow)">2,203</div>
+      <div class="stat-sub"><span class="down">↓</span> 2.6% of reach converts</div>
+    </div>
+  </div>
+
+  <div class="grid-2-1">
+    <div class="card">
+      <div class="card-title lg">Top 5 Posts by Views (Last 30 Days)</div>
+      <div class="post-row">
+        <div class="post-rank">1</div>
+        <div class="post-info">
+          <div class="post-title">"30 and single"</div>
+          <div class="post-type"><span class="pill pill-purple">Personal Story</span> · Mar 22</div>
+        </div>
+        <div class="post-stats">
+          <div class="post-views" style="color:var(--green)">2,900</div>
+          <div class="post-eng">103 interactions</div>
+        </div>
+      </div>
+      <div class="post-row">
+        <div class="post-rank">2</div>
+        <div class="post-info">
+          <div class="post-title">"How to figure out your closest friends"</div>
+          <div class="post-type"><span class="pill pill-purple">Relatable / Life</span> · Mar 31</div>
+        </div>
+        <div class="post-stats">
+          <div class="post-views" style="color:var(--accent)">2,300</div>
+          <div class="post-eng">67 interactions</div>
+        </div>
+      </div>
+      <div class="post-row">
+        <div class="post-rank">3</div>
+        <div class="post-info">
+          <div class="post-title">"Items to improve your ROI"</div>
+          <div class="post-type"><span class="pill pill-blue">Finance/Practical</span> · Mar 18</div>
+        </div>
+        <div class="post-stats">
+          <div class="post-views" style="color:var(--accent)">1,900</div>
+          <div class="post-eng">49 interactions</div>
+        </div>
+      </div>
+      <div class="post-row">
+        <div class="post-rank">4</div>
+        <div class="post-info">
+          <div class="post-title">"The difference 10 years can make"</div>
+          <div class="post-type"><span class="pill pill-yellow">Motivational</span> · Mar 28</div>
+        </div>
+        <div class="post-stats">
+          <div class="post-views">1,700</div>
+          <div class="post-eng">40 interactions</div>
+        </div>
+      </div>
+      <div class="post-row">
+        <div class="post-rank">5</div>
+        <div class="post-info">
+          <div class="post-title">"The battle with my skin color"</div>
+          <div class="post-type"><span class="pill pill-purple">Personal/Vulnerable</span> · Apr 12</div>
+        </div>
+        <div class="post-stats">
+          <div class="post-views">1,700</div>
+          <div class="post-eng">51 interactions · 8 shares</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Views by Audience</div>
+      <div class="chart-wrap sm"><canvas id="audiencePie"></canvas></div>
+      <div class="insight" style="margin-top:12px">
+        <strong>Key Signal:</strong> 95.9% of all views come from non-followers. The algorithm is distributing your content widely — the bottleneck is converting those viewers into followers.
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Personal vs Educational Content Performance</div>
+      <div class="chart-wrap tall"><canvas id="contentCompare"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Interaction Breakdown (per post avg)</div>
+      <div class="chart-wrap tall"><canvas id="interactionBreak"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="stat-label">Avg Views / Reel</div>
+      <div class="stat-value sm" style="color:var(--accent)">~900</div>
+      <div class="stat-sub">Range: 455 – 2,900</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Engagement Rate (vs views)</div>
+      <div class="stat-value sm" style="color:var(--yellow)">6.9%</div>
+      <div class="stat-sub">Industry avg: 3-6% → <span class="up">Above avg</span></div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Profile Visit Rate</div>
+      <div class="stat-value sm" style="color:var(--red)">1.3%</div>
+      <div class="stat-sub">86,217 reached → 1,140 visit profile</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 2. BENCHMARKING ═══════════════════════ -->
+<div class="section" id="sec-benchmark">
+  <div class="page-header">
+    <h1>Benchmarking <span class="badge badge-blue">Competitor Analysis</span></h1>
+    <p>@justsrish vs inspiration accounts in the finance/career creator space</p>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title lg">Competitor Comparison Matrix</div>
+    <table>
+      <thead><tr>
+        <th>Account</th><th>Followers</th><th>Posts</th><th>Niche</th>
+        <th>Top Content Type</th><th>Email List</th><th>Products</th><th>Overall Score</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>@justsrish</strong> <span class="pill pill-yellow">You</span></td>
+          <td class="tbl-val">2,203</td><td>169</td>
+          <td>Finance, Career, Life</td>
+          <td><span class="pill pill-purple">Personal + Educational</span></td>
+          <td><span class="pill pill-red">None</span></td>
+          <td><span class="pill pill-red">None yet</span></td>
+          <td><strong style="color:var(--yellow)">3.8 / 10</strong></td>
+        </tr>
+        <tr>
+          <td><strong>@careerhannah</strong></td>
+          <td class="tbl-val">173K</td><td>308</td>
+          <td>Career, Tech, Money</td>
+          <td><span class="pill pill-purple">Story + Career Tips</span></td>
+          <td><span class="pill pill-green">Active (Nonlinear News)</span></td>
+          <td><span class="pill pill-green">Quiz, Career Game</span></td>
+          <td><strong style="color:var(--green)">8.2 / 10</strong></td>
+        </tr>
+        <tr>
+          <td><strong>@alex.petrakieva</strong></td>
+          <td class="tbl-val">469K</td><td>793</td>
+          <td>Finance, Lifestyle, Content Tips</td>
+          <td><span class="pill pill-blue">Challenge Series</span></td>
+          <td><span class="pill pill-green">alexonabudget.com</span></td>
+          <td><span class="pill pill-green">Budget courses</span></td>
+          <td><strong style="color:var(--green)">8.7 / 10</strong></td>
+        </tr>
+        <tr>
+          <td><strong>@your.richbff</strong></td>
+          <td class="tbl-val">3.8M</td><td>1,991</td>
+          <td>Finance (Wall St)</td>
+          <td><span class="pill pill-purple">Bold Personality + Finance</span></td>
+          <td><span class="pill pill-green">Full ecosystem</span></td>
+          <td><span class="pill pill-green">Book, Podcast, DMs</span></td>
+          <td><strong style="color:var(--green)">9.8 / 10</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Follower Gap Analysis</div>
+      <div class="chart-wrap"><canvas id="followerGap"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Infrastructure Score vs Competitors</div>
+      <div class="chart-wrap"><canvas id="infraRadar"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card card-sm">
+      <div class="card-title">What @careerhannah Does That You Don't</div>
+      <div style="font-size:13px;line-height:1.8;color:var(--muted)">
+        ✦ 7 organised Story Highlights<br>
+        ✦ "Nonlinear News" newsletter<br>
+        ✦ EXIT QUIZ lead magnet<br>
+        ✦ Weekly Jobs recurring series<br>
+        ✦ Personal story pinned #1<br>
+        ✦ Beacons multi-link page<br>
+        ✦ banking→MBA→startup story front & centre
+      </div>
+    </div>
+    <div class="card card-sm">
+      <div class="card-title">What @alex.petrakieva Does That You Don't</div>
+      <div style="font-size:13px;line-height:1.8;color:var(--muted)">
+        ✦ Monthly challenge/sprint format<br>
+        ✦ Clear brand: "Alex on a Budget"<br>
+        ✦ Own website (alexonabudget.com)<br>
+        ✦ Content creation tips layer<br>
+        ✦ Lifestyle-first, finance second<br>
+        ✦ 793 posts (consistency wins)<br>
+        ✦ Daily check-in content series
+      </div>
+    </div>
+    <div class="card card-sm">
+      <div class="card-title">What @your.richbff Does You Should Copy</div>
+      <div style="font-size:13px;line-height:1.8;color:var(--muted)">
+        ✦ DM automation ("DM WELL ENDOWED")<br>
+        ✦ Unapologetic bold positioning<br>
+        ✦ Finance = relatable, not intimidating<br>
+        ✦ Product ecosystem (book + podcast)<br>
+        ✦ Clear one-liner brand identity<br>
+        ✦ Consistent visual/voice style<br>
+        ✦ Cultural commentary + finance
+      </div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <strong>Benchmark Gap:</strong> The key differentiator between you and your 3 inspiration accounts isn't content quality or production — it's <strong>infrastructure</strong> (highlights, email list, lead magnets, recurring series) and <strong>positioning</strong> (clear one-liner identity). You have comparable content quality to early-stage CareerHannah. The gap is systems, not talent.
+  </div>
+</div>
+
+<!-- ═══════════════════════ 3. DISTRIBUTION PATTERNS ═══════════════════════ -->
+<div class="section" id="sec-distribution">
+  <div class="page-header">
+    <h1>Distribution Patterns <span class="badge badge-blue">Algorithm Analysis</span></h1>
+    <p>How Instagram is distributing your content and when to post</p>
+  </div>
+
+  <div class="grid-4">
+    <div class="stat-card">
+      <div class="stat-label">Reels Share of Views</div>
+      <div class="stat-value" style="color:var(--accent)">98.6%</div>
+      <div class="stat-sub">Stories: 1.3% · Posts: ~0.1%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Non-Follower View Rate</div>
+      <div class="stat-value" style="color:var(--green)">95.9%</div>
+      <div class="stat-sub"><span class="up">Strong</span> Explore/Reels discovery</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Reach per Reel</div>
+      <div class="stat-value" style="color:var(--accent2)">~700</div>
+      <div class="stat-sub">Accounts reached per post</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Algorithm Score</div>
+      <div class="stat-value" style="color:var(--yellow)">7/10</div>
+      <div class="stat-sub">Good reach, low retention signal</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Follower Activity by Day</div>
+      <div class="chart-wrap"><canvas id="activityDay"></canvas></div>
+      <div class="insight" style="margin-top:10px">
+        <strong>Best posting days:</strong> Tuesday, Wednesday, Thursday. Thu is peak (288 active followers). Avoid Saturday (197) — lowest engagement day.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Content Format Distribution (Views)</div>
+      <div class="chart-wrap"><canvas id="formatDist"></canvas></div>
+      <div class="insight-yellow insight" style="margin-top:10px">
+        <strong>Opportunity:</strong> Stories represent only 1.3% of views but are critical for community building and direct follower conversations. Currently underused.
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title lg">Algorithm Alignment Scorecard</div>
+    <table>
+      <thead><tr><th>Signal</th><th>Your Status</th><th>Score</th><th>Action Required</th></tr></thead>
+      <tbody>
+        <tr><td>View-through rate</td><td><span class="pill pill-yellow">Moderate — viewers don't stay to end</span></td><td><strong style="color:var(--yellow)">5/10</strong></td><td>Add stronger mid-video hooks</td></tr>
+        <tr><td>Share rate</td><td><span class="pill pill-red">Very Low — avg 0-1 shares except personal posts</span></td><td><strong style="color:var(--red)">2/10</strong></td><td>Ask "share this with someone who..." in CTA</td></tr>
+        <tr><td>Save rate</td><td><span class="pill pill-yellow">Low — 0-3 saves per post</span></td><td><strong style="color:var(--yellow)">3/10</strong></td><td>Create "save for later" content (checklists, tips)</td></tr>
+        <tr><td>Comment rate</td><td><span class="pill pill-red">Critical — 0-2 comments per post</span></td><td><strong style="color:var(--red)">1/10</strong></td><td>Add specific questions to every caption</td></tr>
+        <tr><td>Like rate</td><td><span class="pill pill-green">Good — consistent 12-36 likes</span></td><td><strong style="color:var(--green)">6/10</strong></td><td>Maintain current approach</td></tr>
+        <tr><td>Non-follower reach</td><td><span class="pill pill-green">Excellent — 95.9% non-follower views</span></td><td><strong style="color:var(--green)">9/10</strong></td><td>Algorithm is distributing well — protect this</td></tr>
+        <tr><td>Posting consistency</td><td><span class="pill pill-yellow">Moderate — not daily</span></td><td><strong style="color:var(--yellow)">5/10</strong></td><td>Aim for 5x/week minimum</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 4. COMMUNITY ENGAGEMENT ═══════════════════════ -->
+<div class="section" id="sec-community">
+  <div class="page-header">
+    <h1>Community Engagement <span class="badge badge-red">Critical Gap</span></h1>
+    <p>Depth and quality of follower interactions with @justsrish content</p>
+  </div>
+
+  <div class="grid-4">
+    <div class="stat-card">
+      <div class="stat-label">Avg Comments / Post</div>
+      <div class="stat-value" style="color:var(--red)">0.5</div>
+      <div class="stat-sub"><span class="down">↓ Critical</span> — Target: 10+</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Saves / Post</div>
+      <div class="stat-value" style="color:var(--yellow)">0.8</div>
+      <div class="stat-sub"><span class="neutral">→ Low</span> — Target: 5+</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Shares / Post</div>
+      <div class="stat-value" style="color:var(--red)">0.2</div>
+      <div class="stat-sub">8 on skin color, 0 on most others</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Engagement Depth Score</div>
+      <div class="stat-value" style="color:var(--red)">2/10</div>
+      <div class="stat-sub">Passive audience — needs activation</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Engagement Quality Breakdown</div>
+      <div class="chart-wrap"><canvas id="engQuality"></canvas></div>
+      <div class="insight-red insight">
+        <strong>Problem:</strong> Your engagement is almost entirely "passive likes." Likes are the weakest signal to the algorithm. Comments, shares, and saves are what trigger distribution. You need to convert passive likers into active commenters.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Follower vs Non-Follower Engagement Split</div>
+      <div class="chart-wrap"><canvas id="followerSplit"></canvas></div>
+      <div class="insight-yellow insight">
+        <strong>Pattern:</strong> Educational posts get 100% follower engagement (0% non-follower). Personal content gets 68.5% from non-followers. Personal content is your community gateway.
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title lg">Community Engagement Health Check</div>
+    <table>
+      <thead><tr><th>Metric</th><th>Current</th><th>Target (50K stage)</th><th>Health</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>Comments per post</td><td class="tbl-val">0–2</td><td>15–40</td><td><span class="pill pill-red">Critical</span></td><td>End every post with a specific question</td></tr>
+        <tr><td>Replies to comments</td><td class="tbl-val">Unknown</td><td>100%</td><td><span class="pill pill-red">Unknown</span></td><td>Reply within 1hr of posting</td></tr>
+        <tr><td>DM conversations</td><td class="tbl-val">Low</td><td>Daily</td><td><span class="pill pill-yellow">Low</span></td><td>Encourage DMs via stories</td></tr>
+        <tr><td>Story replies</td><td class="tbl-val">Low</td><td>5–10/story</td><td><span class="pill pill-yellow">Low</span></td><td>Use polls, questions stickers</td></tr>
+        <tr><td>Profile tag mentions</td><td class="tbl-val">None seen</td><td>Weekly</td><td><span class="pill pill-red">None</span></td><td>Create shareable content</td></tr>
+        <tr><td>Saves (content quality signal)</td><td class="tbl-val">0–3</td><td>20–50</td><td><span class="pill pill-red">Low</span></td><td>Create list-format "reference" content</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="insight-green insight">
+    <strong>Green light:</strong> The "30 and single" post proves your community WILL engage when content is emotionally resonant and personal. 103 interactions is a high number for 2,203 followers (4.7% engagement rate). You need to replicate this emotional resonance more consistently.
+  </div>
+</div>
+
+<!-- ═══════════════════════ 5. AUDIENCE SYNERGY ═══════════════════════ -->
+<div class="section" id="sec-synergy">
+  <div class="page-header">
+    <h1>Audience Synergy <span class="badge badge-blue">Demographic & Behaviour</span></h1>
+    <p>Understanding who your audience is and how they behave across platforms</p>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Inferred Audience Profile</div>
+      <div style="font-size:13px;line-height:2;color:var(--muted)">
+        <div><strong style="color:var(--text)">Age:</strong> 22–32 (primary)</div>
+        <div><strong style="color:var(--text)">Gender:</strong> Predominantly female</div>
+        <div><strong style="color:var(--text)">Location:</strong> Toronto + South Asian diaspora</div>
+        <div><strong style="color:var(--text)">Education:</strong> University educated</div>
+        <div><strong style="color:var(--text)">Career stage:</strong> Early–mid career (0–7 yrs)</div>
+        <div><strong style="color:var(--text)">Income:</strong> $45K–$90K range</div>
+        <div><strong style="color:var(--text)">Motivation:</strong> Financial security + career growth</div>
+        <div><strong style="color:var(--text)">Pain point:</strong> "I earn decent money but don't know what to do with it"</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Content Resonance by Theme</div>
+      <div class="chart-wrap sm"><canvas id="themeResonance"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Audience Activity Heatmap</div>
+      <div style="font-size:12px;margin-bottom:10px;color:var(--muted)">Follower count active per day</div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">
+        <div style="font-size:10px;color:var(--muted)">MON</div>
+        <div style="font-size:10px;color:var(--muted)">TUE</div>
+        <div style="font-size:10px;color:var(--muted)">WED</div>
+        <div style="font-size:10px;color:var(--muted)">THU</div>
+        <div style="font-size:10px;color:var(--muted)">FRI</div>
+        <div style="font-size:10px;color:var(--muted)">SAT</div>
+        <div style="font-size:10px;color:var(--muted)">SUN</div>
+        <div style="background:rgba(108,142,247,0.5);border-radius:6px;padding:10px 0;font-size:12px;font-weight:700">208</div>
+        <div style="background:rgba(108,142,247,0.75);border-radius:6px;padding:10px 0;font-size:12px;font-weight:700">249</div>
+        <div style="background:rgba(108,142,247,0.9);border-radius:6px;padding:10px 0;font-size:12px;font-weight:700">283</div>
+        <div style="background:rgba(108,142,247,1);border-radius:6px;padding:10px 0;font-size:12px;font-weight:700;color:#fff">288</div>
+        <div style="background:rgba(108,142,247,0.7);border-radius:6px;padding:10px 0;font-size:12px;font-weight:700">242</div>
+        <div style="background:rgba(108,142,247,0.35);border-radius:6px;padding:10px 0;font-size:12px;font-weight:700;color:var(--muted)">197</div>
+        <div style="background:rgba(108,142,247,0.38);border-radius:6px;padding:10px 0;font-size:12px;font-weight:700;color:var(--muted)">200</div>
+      </div>
+      <div class="insight" style="margin-top:12px">Post Tue–Thu for peak follower engagement. Avoid weekends for priority content.
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Psychographic Clusters</div>
+      <table>
+        <thead><tr><th>Cluster</th><th>% of Audience</th><th>Pain Point</th><th>Content Hook</th></tr></thead>
+        <tbody>
+          <tr><td><strong>The Ambitious Starter</strong></td><td>35%</td><td>No one taught me about money</td><td>Finance basics + career ladder</td></tr>
+          <tr><td><strong>The Career Climber</strong></td><td>30%</td><td>How to get promoted / earn more</td><td>Salary negotiation, MBA advice</td></tr>
+          <tr><td><strong>The Identity Seeker</strong></td><td>20%</td><td>Navigating corporate as a WOC</td><td>Personal stories like skin color Reel</td></tr>
+          <tr><td><strong>The Side Hustler</strong></td><td>15%</td><td>Want income outside 9-5</td><td>Content creation journey, side income</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Cross-Platform Opportunity Map</div>
+      <table>
+        <thead><tr><th>Platform</th><th>Status</th><th>Audience Overlap</th><th>Priority</th></tr></thead>
+        <tbody>
+          <tr><td>Instagram</td><td><span class="pill pill-green">Active</span></td><td>Primary</td><td><span class="pill pill-blue">Maintain + Optimise</span></td></tr>
+          <tr><td>TikTok</td><td><span class="pill pill-red">Not Active</span></td><td>70% overlap</td><td><span class="pill pill-green">Launch Now (repurpose)</span></td></tr>
+          <tr><td>LinkedIn</td><td><span class="pill pill-red">Not Active</span></td><td>High — career content</td><td><span class="pill pill-yellow">Month 3–6</span></td></tr>
+          <tr><td>Email Newsletter</td><td><span class="pill pill-red">Not Active</span></td><td>Owned audience</td><td><span class="pill pill-green">Launch Now</span></td></tr>
+          <tr><td>YouTube Shorts</td><td><span class="pill pill-red">Not Active</span></td><td>60% overlap</td><td><span class="pill pill-yellow">Month 6+</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 6. CONTENT STRATEGY ═══════════════════════ -->
+<div class="section" id="sec-content">
+  <div class="page-header">
+    <h1>Content Strategy Alignment <span class="badge badge-yellow">Needs Rebalancing</span></h1>
+    <p>Format effectiveness, timing, and creative health for @justsrish</p>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Current vs Recommended Content Mix</div>
+      <div class="chart-wrap tall"><canvas id="contentMix"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Content Category Performance Index</div>
+      <table style="margin-top:6px">
+        <thead><tr><th>Category</th><th>Avg Views</th><th>Avg Interactions</th><th>Shares</th><th>Score</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="pill pill-purple">Personal Story</span></td>
+            <td class="tbl-val" style="color:var(--green)">2,300</td>
+            <td>85</td><td style="color:var(--green)">4–8</td>
+            <td><strong style="color:var(--green)">9.2/10</strong></td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-yellow">Pop Culture + Finance</span></td>
+            <td class="tbl-val" style="color:var(--accent)">1,900</td>
+            <td>49</td><td>1–3</td>
+            <td><strong style="color:var(--accent)">7.5/10</strong></td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-yellow">Motivational</span></td>
+            <td class="tbl-val">1,700</td>
+            <td>40</td><td>0–1</td>
+            <td><strong style="color:var(--yellow)">6.8/10</strong></td>
+          </tr>
+          <tr>
+            <td><span class="pill pill-blue">Educational Finance</span></td>
+            <td class="tbl-val" style="color:var(--red)">455–700</td>
+            <td>14</td><td>0</td>
+            <td><strong style="color:var(--red)">3.5/10</strong></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="insight-red insight" style="margin-top:12px">
+        <strong>Gap:</strong> Educational finance content is 60%+ of your posts but has the worst performance. Personal story content (10% of posts) has 5× the performance.
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title lg">The Story Sandwich Formula — Apply to Every Post</div>
+    <div class="grid-3" style="margin-top:4px">
+      <div style="background:var(--surface2);border-radius:10px;padding:16px;border-left:3px solid var(--accent)">
+        <div style="font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px;text-transform:uppercase">Step 1 — Hook (0–2 sec)</div>
+        <div style="font-size:13px;margin-top:8px;line-height:1.6">Start with a personal story or hot take. "I lost £400 on my first investment because nobody told me this..." not "Today I'm going to explain dollar cost averaging..."</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:10px;padding:16px;border-left:3px solid var(--accent2)">
+        <div style="font-size:11px;color:var(--accent2);font-weight:700;letter-spacing:1px;text-transform:uppercase">Step 2 — Teach (Middle)</div>
+        <div style="font-size:13px;margin-top:8px;line-height:1.6">This is where your expertise lives. Explain the concept, share the tip, give the framework. Keep it concise. Your Big 4 + Cambridge MBA background is your authority.</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:10px;padding:16px;border-left:3px solid var(--green)">
+        <div style="font-size:11px;color:var(--green);font-weight:700;letter-spacing:1px;text-transform:uppercase">Step 3 — CTA (Last 3 sec)</div>
+        <div style="font-size:13px;margin-top:8px;line-height:1.6">"Comment your answer below" / "Share this with someone who needs it" / "DM me BUDGET for my free template." Always one specific ask.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Optimal Posting Schedule</div>
+      <table>
+        <thead><tr><th>Day</th><th>Content Type</th><th>Why</th><th>Priority</th></tr></thead>
+        <tbody>
+          <tr><td>Monday</td><td>Motivational / Week-starter</td><td>Monday mindset content saves well</td><td><span class="pill pill-yellow">Medium</span></td></tr>
+          <tr><td>Tuesday</td><td>Personal Story (high-stakes)</td><td>High follower activity (249)</td><td><span class="pill pill-green">High</span></td></tr>
+          <tr><td>Wednesday</td><td>Finance Education (Story Sandwich)</td><td>Mid-week peak (283 active)</td><td><span class="pill pill-green">High</span></td></tr>
+          <tr><td>Thursday</td><td>Personal Story or CTA post</td><td>Highest activity day (288)</td><td><span class="pill pill-green">High — Best day</span></td></tr>
+          <tr><td>Friday</td><td>Pop culture + money angle</td><td>TGIF mindset = shareable</td><td><span class="pill pill-yellow">Medium</span></td></tr>
+          <tr><td>Weekend</td><td>Low-effort reposts or rest</td><td>Lowest follower activity</td><td><span class="pill pill-red">Low</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Recurring Series Ideas</div>
+      <table>
+        <thead><tr><th>Series Name</th><th>Frequency</th><th>Format</th><th>Audience Hook</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Corporate Confessions</strong></td><td>Weekly</td><td>Talking head</td><td>Identity Seekers + Career Climbers</td></tr>
+          <tr><td><strong>Money Mondays</strong></td><td>Weekly</td><td>Under 60 sec Reel</td><td>Ambitious Starters</td></tr>
+          <tr><td><strong>Finance Term Friday</strong></td><td>Weekly</td><td>Quick explainer</td><td>All segments</td></tr>
+          <tr><td><strong>Would You Rather: Money Ed.</strong></td><td>Bi-weekly</td><td>Poll + talking head</td><td>Comment bait</td></tr>
+          <tr><td><strong>30-Day Money Sprint</strong></td><td>Monthly</td><td>Challenge series</td><td>All segments — viral potential</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 7. CONVERSION ANALYSIS ═══════════════════════ -->
+<div class="section" id="sec-conversion">
+  <div class="page-header">
+    <h1>Conversion Analysis <span class="badge badge-red">No Funnel Exists Yet</span></h1>
+    <p>Customer journey from viewer to follower to subscriber to buyer</p>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title lg">Current Conversion Funnel</div>
+    <div style="max-width:560px;margin:0 auto">
+      <div class="funnel-step" style="background:rgba(108,142,247,0.12)">
+        <div style="flex:1">
+          <div class="funnel-label" style="color:var(--accent);font-weight:700">REACH</div>
+          <div class="funnel-bar" style="background:var(--accent);width:100%"></div>
+        </div>
+        <div class="funnel-val" style="color:var(--accent)">86,217</div>
+        <div class="funnel-pct">Accounts reached / month</div>
+      </div>
+      <div class="funnel-arrow">↓ 1.3% visit profile</div>
+      <div class="funnel-step" style="background:rgba(167,139,250,0.12)">
+        <div style="flex:1">
+          <div class="funnel-label" style="color:var(--accent2);font-weight:700">PROFILE VISITS</div>
+          <div class="funnel-bar" style="background:var(--accent2);width:1.3%"></div>
+        </div>
+        <div class="funnel-val" style="color:var(--accent2)">1,140</div>
+        <div class="funnel-pct">Visit profile / month</div>
+      </div>
+      <div class="funnel-arrow">↓ ~15% follow (estimated)</div>
+      <div class="funnel-step" style="background:rgba(251,191,36,0.12)">
+        <div style="flex:1">
+          <div class="funnel-label" style="color:var(--yellow);font-weight:700">NEW FOLLOWERS</div>
+          <div class="funnel-bar" style="background:var(--yellow);width:0.2%"></div>
+        </div>
+        <div class="funnel-val" style="color:var(--yellow)">~170</div>
+        <div class="funnel-pct">Estimated new followers / month</div>
+      </div>
+      <div class="funnel-arrow">↓ 0% (no email capture)</div>
+      <div class="funnel-step" style="background:rgba(248,113,113,0.12)">
+        <div style="flex:1">
+          <div class="funnel-label" style="color:var(--red);font-weight:700">EMAIL SUBSCRIBERS</div>
+          <div class="funnel-bar" style="background:var(--red);width:0%"></div>
+        </div>
+        <div class="funnel-val" style="color:var(--red)">0</div>
+        <div class="funnel-pct">No email list exists yet</div>
+      </div>
+      <div class="funnel-arrow">↓ 0% (no products)</div>
+      <div class="funnel-step" style="background:rgba(248,113,113,0.12)">
+        <div style="flex:1">
+          <div class="funnel-label" style="color:var(--red);font-weight:700">PAYING CUSTOMERS</div>
+          <div class="funnel-bar" style="background:var(--red);width:0%"></div>
+        </div>
+        <div class="funnel-val" style="color:var(--red)">$0</div>
+        <div class="funnel-pct">No products or revenue yet</div>
+      </div>
+    </div>
+    <div class="insight-red insight" style="margin-top:16px">
+      <strong>The Core Problem:</strong> You have 86,217 accounts reached monthly but earn $0 from them. The funnel breaks at the profile visit stage (1.3% click-through) and completely collapses after followers because there is no email capture or product to sell to.
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Conversion Improvement Targets</div>
+      <table>
+        <thead><tr><th>Stage</th><th>Current</th><th>Target</th><th>How to Fix</th></tr></thead>
+        <tbody>
+          <tr><td>Reach → Profile Visit</td><td style="color:var(--red)">1.3%</td><td style="color:var(--green)">3–5%</td><td>Optimise bio, better CTAs in captions</td></tr>
+          <tr><td>Profile Visit → Follow</td><td style="color:var(--yellow)">~15%</td><td style="color:var(--green)">25–35%</td><td>Story Highlights, pinned posts, clear niche</td></tr>
+          <tr><td>Follower → Email Sub</td><td style="color:var(--red)">0%</td><td style="color:var(--green)">5–10%</td><td>Launch lead magnet + DM automation</td></tr>
+          <tr><td>Email Sub → Buyer</td><td style="color:var(--red)">N/A</td><td style="color:var(--green)">2–5%</td><td>Launch low-ticket product ($9–$27)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Revenue Projection (Post-Funnel Build)</div>
+      <div class="chart-wrap"><canvas id="revProjection"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 8. ROI ASSESSMENT ═══════════════════════ -->
+<div class="section" id="sec-roi">
+  <div class="page-header">
+    <h1>ROI Assessment <span class="badge badge-yellow">Building Phase</span></h1>
+    <p>Time investment vs current and projected returns for @justsrish</p>
+  </div>
+
+  <div class="grid-4">
+    <div class="stat-card">
+      <div class="stat-label">Est. Time / Week</div>
+      <div class="stat-value" style="color:var(--accent)">5–8h</div>
+      <div class="stat-sub">Content creation after 9-5</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Current Revenue</div>
+      <div class="stat-value" style="color:var(--red)">$0</div>
+      <div class="stat-sub">No monetisation active</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Cost per Follower (organic)</div>
+      <div class="stat-value" style="color:var(--green)">$0</div>
+      <div class="stat-sub">Pure organic — no ad spend</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Potential Monthly Revenue</div>
+      <div class="stat-value" style="color:var(--yellow)">$500+</div>
+      <div class="stat-sub">With funnel + first product</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Investment vs Return Timeline</div>
+      <div class="chart-wrap tall"><canvas id="roiTimeline"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title lg">ROI Score by Activity</div>
+      <table>
+        <thead><tr><th>Activity</th><th>Time Cost</th><th>Impact</th><th>ROI Score</th></tr></thead>
+        <tbody>
+          <tr><td>Rewriting bio</td><td>30 min</td><td>2–3× follow rate</td><td><strong style="color:var(--green)">10/10</strong></td></tr>
+          <tr><td>Creating Story Highlights</td><td>1–2 hrs</td><td>Profile credibility</td><td><strong style="color:var(--green)">9/10</strong></td></tr>
+          <tr><td>Personal Story Reels</td><td>20 min/video</td><td>3–4× avg performance</td><td><strong style="color:var(--green)">9/10</strong></td></tr>
+          <tr><td>Adding CTAs to captions</td><td>5 min/post</td><td>5–10× comment rate</td><td><strong style="color:var(--green)">9/10</strong></td></tr>
+          <tr><td>Strategic commenting (15min/day)</td><td>1.75h/week</td><td>50–200 new followers/mo</td><td><strong style="color:var(--green)">8/10</strong></td></tr>
+          <tr><td>TikTok cross-posting</td><td>10 min/video</td><td>2nd growth channel</td><td><strong style="color:var(--green)">8/10</strong></td></tr>
+          <tr><td>Building lead magnet</td><td>4–6 hrs one-time</td><td>Email list foundation</td><td><strong style="color:var(--accent)">8/10</strong></td></tr>
+          <tr><td>Collab posts</td><td>1–2 hrs/collab</td><td>100–500 new followers</td><td><strong style="color:var(--accent)">7/10</strong></td></tr>
+          <tr><td>Boosting posts (paid)</td><td>$20–50 budget</td><td>Temporary reach boost</td><td><strong style="color:var(--yellow)">4/10</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 9. GROWTH & RETENTION ═══════════════════════ -->
+<div class="section" id="sec-retention">
+  <div class="page-header">
+    <h1>Growth & Retention <span class="badge badge-yellow">Optimisation Needed</span></h1>
+    <p>Follower acquisition, churn risk, and loyalty development</p>
+  </div>
+
+  <div class="grid-4">
+    <div class="stat-card">
+      <div class="stat-label">Est. Monthly Growth Rate</div>
+      <div class="stat-value" style="color:var(--yellow)">~170</div>
+      <div class="stat-sub">followers/month (organic)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Views-to-Follow Conversion</div>
+      <div class="stat-value" style="color:var(--red)">0.2%</div>
+      <div class="stat-sub">116,832 views → ~170 follows</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Follower Churn Risk</div>
+      <div class="stat-value" style="color:var(--yellow)">Medium</div>
+      <div class="stat-sub">Inconsistent posting = churn risk</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Time to 50K (current rate)</div>
+      <div class="stat-value" style="color:var(--red)">~20 yrs</div>
+      <div class="stat-sub">Need strategy shift to accelerate</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">Growth Trajectory Scenarios</div>
+      <div class="chart-wrap tall"><canvas id="growthScenarios"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Retention & Loyalty Framework</div>
+      <div style="margin-top:4px">
+        <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:8px">
+          <div style="font-size:12px;font-weight:700;color:var(--green)">LOYAL CORE (~15% of followers)</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">These people like and occasionally comment. Nurture with Stories, polls, behind-the-scenes. They become buyers.</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:8px">
+          <div style="font-size:12px;font-weight:700;color:var(--yellow)">PASSIVE AUDIENCE (~70% of followers)</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">They watch but don't interact. They need a lower-barrier entry — polls, "vote below", "save this". Convert to active with easy engagement asks.</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:8px;padding:12px">
+          <div style="font-size:12px;font-weight:700;color:var(--red)">GHOST FOLLOWERS (~15% of followers)</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">Inactive accounts. Don't worry about these — algorithm discounts them. Focus on activating the passive 70%.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <strong>The Leverage Point:</strong> At 2,203 followers with 116K monthly views, your content is already reaching a large audience. The problem isn't reach — it's the 0.2% views-to-follow conversion. Fix the profile (bio + highlights + pinned posts) and this number should jump to 0.5–1%, potentially tripling your monthly follower growth overnight.
+  </div>
+</div>
+
+<!-- ═══════════════════════ 10. COMMUNITY CULTURE ═══════════════════════ -->
+<div class="section" id="sec-culture">
+  <div class="page-header">
+    <h1>Community Culture <span class="badge badge-yellow">In Formation</span></h1>
+    <p>The identity, values, and norms of the @justsrish community</p>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Current Brand Voice</div>
+      <div style="font-size:13px;line-height:2;margin-top:4px">
+        <div><span class="pill pill-green">✓ Warm & approachable</span></div>
+        <div style="margin-top:6px"><span class="pill pill-green">✓ Authentic (no filter)</span></div>
+        <div style="margin-top:6px"><span class="pill pill-green">✓ Knowledgeable but not preachy</span></div>
+        <div style="margin-top:6px"><span class="pill pill-yellow">⚡ Inconsistent personality expression</span></div>
+        <div style="margin-top:6px"><span class="pill pill-red">✗ No defined "brand character" yet</span></div>
+        <div style="margin-top:6px"><span class="pill pill-red">✗ Positioning unclear to new visitors</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Community Values (Inferred)</div>
+      <div style="font-size:13px;line-height:2;margin-top:4px;color:var(--muted)">
+        <div>💡 Learning = empowerment</div>
+        <div>💰 Wealth-building is for everyone</div>
+        <div>🤝 No-judgment money conversations</div>
+        <div>🌟 Ambition + authenticity</div>
+        <div>🪞 Real talk, not highlight reel</div>
+        <div>🎓 Education as a tool, not a flex</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Culture Health Score</div>
+      <div style="margin-top:8px">
+        <div style="margin-bottom:12px">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Discussion Quality</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar-bg"><div class="score-bar-fill" style="width:20%;background:var(--red)"></div></div>
+            <div class="score-num" style="color:var(--red)">2</div>
+          </div>
+        </div>
+        <div style="margin-bottom:12px">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Authenticity</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar-bg"><div class="score-bar-fill" style="width:85%;background:var(--green)"></div></div>
+            <div class="score-num" style="color:var(--green)">8.5</div>
+          </div>
+        </div>
+        <div style="margin-bottom:12px">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Identity Clarity</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar-bg"><div class="score-bar-fill" style="width:35%;background:var(--yellow)"></div></div>
+            <div class="score-num" style="color:var(--yellow)">3.5</div>
+          </div>
+        </div>
+        <div style="margin-bottom:12px">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Community Belonging</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar-bg"><div class="score-bar-fill" style="width:30%;background:var(--yellow)"></div></div>
+            <div class="score-num" style="color:var(--yellow)">3</div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Consistency</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar-bg"><div class="score-bar-fill" style="width:50%;background:var(--yellow)"></div></div>
+            <div class="score-num" style="color:var(--yellow)">5</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title lg">Building a "We" Culture — Tactics to Activate</div>
+    <div class="grid-3" style="margin-top:4px">
+      <div style="background:var(--surface2);border-radius:10px;padding:14px">
+        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px">CREATE A COMMUNITY NAME</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.7">Give your followers an identity. @careerhannah calls hers "nonlinear." @your.richbff calls hers the "Rich BFF crew." What will you call yours? "The 1% Club"? "The Srish Squad"?</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:10px;padding:14px">
+        <div style="font-size:12px;font-weight:700;color:var(--accent2);margin-bottom:8px">WEEKLY RITUAL CONTENT</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.7">A consistent weekly touchpoint builds habit. Every Sunday: "Money Date check-in." Every Monday: "This week's money goal." Give followers a ritual to share.</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:10px;padding:14px">
+        <div style="font-size:12px;font-weight:700;color:var(--green);margin-bottom:8px">FEATURE YOUR AUDIENCE</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.7">Re-share follower wins, DM stories (with permission). "One of you just negotiated a £5K raise after watching my video." This creates social proof AND community belonging.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 11. IMPACT MEASUREMENT ═══════════════════════ -->
+<div class="section" id="sec-impact">
+  <div class="page-header">
+    <h1>Impact Measurement <span class="badge badge-blue">KPI Framework</span></h1>
+    <p>Key metrics to track monthly for @justsrish growth</p>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title lg">Master KPI Scorecard — April 2026 Baseline</div>
+    <table>
+      <thead><tr>
+        <th>KPI</th><th>Current</th><th>Month 3 Target</th><th>Month 6 Target</th>
+        <th>50K Milestone</th><th>Status</th>
+      </tr></thead>
+      <tbody>
+        <tr><td><strong>Total Followers</strong></td><td>2,203</td><td>3,500</td><td>7,000</td><td>50,000</td><td><span class="pill pill-yellow">Baseline</span></td></tr>
+        <tr><td><strong>Monthly Reel Views</strong></td><td>116,832</td><td>200K</td><td>500K</td><td>2M+</td><td><span class="pill pill-green">Strong</span></td></tr>
+        <tr><td><strong>Avg Engagement Rate</strong></td><td>6.9% (views)</td><td>8%</td><td>7%</td><td>5%+</td><td><span class="pill pill-green">Good</span></td></tr>
+        <tr><td><strong>Avg Comments / Post</strong></td><td>0–2</td><td>10+</td><td>25+</td><td>100+</td><td><span class="pill pill-red">Critical</span></td></tr>
+        <tr><td><strong>Email List Size</strong></td><td>0</td><td>200</td><td>1,000</td><td>10,000+</td><td><span class="pill pill-red">Not started</span></td></tr>
+        <tr><td><strong>Monthly Revenue</strong></td><td>$0</td><td>$200</td><td>$1,000</td><td>$5,000+/mo</td><td><span class="pill pill-red">Pre-revenue</span></td></tr>
+        <tr><td><strong>Profile Visit Rate</strong></td><td>1.3%</td><td>2.5%</td><td>4%</td><td>5%</td><td><span class="pill pill-red">Low</span></td></tr>
+        <tr><td><strong>Story Highlights</strong></td><td>0</td><td>5</td><td>7</td><td>8+</td><td><span class="pill pill-red">None</span></td></tr>
+        <tr><td><strong>TikTok Followers</strong></td><td>N/A</td><td>500</td><td>5,000</td><td>50K+</td><td><span class="pill pill-yellow">Not launched</span></td></tr>
+        <tr><td><strong>Collab Posts</strong></td><td>0</td><td>3</td><td>10</td><td>50+</td><td><span class="pill pill-red">None</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title lg">North Star Metric</div>
+      <div style="text-align:center;padding:20px 0">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:8px">YOUR NORTH STAR</div>
+        <div style="font-size:32px;font-weight:900;color:var(--accent)">Email List Size</div>
+        <div style="font-size:13px;color:var(--muted);margin-top:8px;max-width:300px;margin:8px auto 0">Followers can be taken away by an algorithm change. Your email list is the only metric that represents owned audience — and the clearest predictor of revenue.</div>
+      </div>
+      <div class="insight"><strong>Rule:</strong> Every piece of content should have one purpose — driving someone one step closer to your email list.</div>
+    </div>
+    <div class="card">
+      <div class="card-title lg">Monthly Review Checklist</div>
+      <div style="font-size:13px;line-height:2.2;color:var(--muted)">
+        <div>☐ Record total followers on 1st of month</div>
+        <div>☐ Record email list size</div>
+        <div>☐ Calculate avg views per Reel</div>
+        <div>☐ Calculate avg engagement rate</div>
+        <div>☐ Note top 3 posts by views and why they worked</div>
+        <div>☐ Note bottom 3 posts and why they underperformed</div>
+        <div>☐ Calculate revenue for the month</div>
+        <div>☐ Assess profile visit conversion rate</div>
+        <div>☐ Review follower demographics shift</div>
+        <div>☐ Adjust content mix based on data</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 12. STRATEGY DEVELOPMENT ═══════════════════════ -->
+<div class="section" id="sec-strategy">
+  <div class="page-header">
+    <h1>Strategy Development <span class="badge badge-green">Action Plan</span></h1>
+    <p>Prioritised roadmap from 2,203 followers to 50K and beyond</p>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title lg">Priority Recommendations Matrix</div>
+    <table>
+      <thead><tr><th>Priority</th><th>Action</th><th>Complexity</th><th>Impact</th><th>Timeline</th><th>ROI</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="p0">P0</span></td>
+          <td><strong>Rewrite bio — benefit-first, not credential-first</strong></td>
+          <td>1/5</td><td style="color:var(--green)">9/10</td>
+          <td>Today</td><td style="color:var(--green)">2–3× follow rate</td>
+        </tr>
+        <tr>
+          <td><span class="p0">P0</span></td>
+          <td><strong>Create 5 Story Highlights</strong></td>
+          <td>1/5</td><td style="color:var(--green)">8/10</td>
+          <td>This week</td><td style="color:var(--green)">+50% profile engagement</td>
+        </tr>
+        <tr>
+          <td><span class="p0">P0</span></td>
+          <td><strong>Add specific question to every caption going forward</strong></td>
+          <td>1/5</td><td style="color:var(--green)">8/10</td>
+          <td>Immediate</td><td style="color:var(--green)">5–10× comment rate</td>
+        </tr>
+        <tr>
+          <td><span class="p1">P1</span></td>
+          <td><strong>Launch lead magnet + email capture (Money Quiz or Budget Template)</strong></td>
+          <td>3/5</td><td style="color:var(--green)">9/10</td>
+          <td>2 weeks</td><td style="color:var(--green)">Email list foundation</td>
+        </tr>
+        <tr>
+          <td><span class="p1">P1</span></td>
+          <td><strong>Shift content to 40% personal story, 30% finance, 20% pop culture, 10% CTA</strong></td>
+          <td>2/5</td><td style="color:var(--green)">9/10</td>
+          <td>Now ongoing</td><td style="color:var(--green)">3–4× avg performance</td>
+        </tr>
+        <tr>
+          <td><span class="p1">P1</span></td>
+          <td><strong>Cross-post all Reels to TikTok (0 extra effort)</strong></td>
+          <td>1/5</td><td style="color:var(--yellow)">7/10</td>
+          <td>This week</td><td style="color:var(--green)">2nd channel at $0</td>
+        </tr>
+        <tr>
+          <td><span class="p2">P2</span></td>
+          <td><strong>Launch "Corporate Confessions" weekly series</strong></td>
+          <td>2/5</td><td style="color:var(--yellow)">7/10</td>
+          <td>Week 2</td><td style="color:var(--yellow)">Retention + recurring growth</td>
+        </tr>
+        <tr>
+          <td><span class="p2">P2</span></td>
+          <td><strong>Strategic commenting on @careerhannah / @alex.petrakieva (15 min/day)</strong></td>
+          <td>1/5</td><td style="color:var(--yellow)">6/10</td>
+          <td>Now ongoing</td><td style="color:var(--yellow)">50–200 followers/mo</td>
+        </tr>
+        <tr>
+          <td><span class="p3">P3</span></td>
+          <td><strong>5 collab posts with creators at 1K–10K</strong></td>
+          <td>3/5</td><td style="color:var(--accent)">8/10</td>
+          <td>Month 2–3</td><td style="color:var(--accent)">100–500 followers each</td>
+        </tr>
+        <tr>
+          <td><span class="p3">P3</span></td>
+          <td><strong>Launch first paid product ($14.99 e-book or $24.99 masterclass)</strong></td>
+          <td>4/5</td><td style="color:var(--accent)">9/10</td>
+          <td>Month 2–3</td><td style="color:var(--accent)">First revenue stream</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:16px">
+    <div class="card">
+      <div class="section-title" style="font-size:14px;border:none;padding:0 0 10px;margin-bottom:10px">
+        <span style="background:var(--red);color:#fff;padding:2px 8px;border-radius:20px;font-size:11px">30 DAYS</span>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot" style="background:var(--red);color:#fff">1</div>
+        <div class="timeline-line"></div>
+        <div class="timeline-content">
+          <div class="timeline-title">Foundation Fix</div>
+          <div class="timeline-body">Rewrite bio, create 5 Story Highlights, re-pin top 3 posts. Zero cost, maximum impact.</div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot" style="background:var(--orange);color:#fff">2</div>
+        <div class="timeline-line"></div>
+        <div class="timeline-content">
+          <div class="timeline-title">Content Formula Shift</div>
+          <div class="timeline-body">Apply Story Sandwich to every post. Add question CTAs to every caption. Start TikTok cross-posting.</div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot" style="background:var(--yellow);color:#000">3</div>
+        <div class="timeline-content">
+          <div class="timeline-title">Email Funnel Launch</div>
+          <div class="timeline-body">Set up ConvertKit/Beehiiv. Create Money Quiz lead magnet. Set up DM automation.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title" style="font-size:14px;border:none;padding:0 0 10px;margin-bottom:10px">
+        <span style="background:var(--yellow);color:#000;padding:2px 8px;border-radius:20px;font-size:11px">90 DAYS</span>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot" style="background:var(--yellow);color:#000">4</div>
+        <div class="timeline-line"></div>
+        <div class="timeline-content">
+          <div class="timeline-title">Series + Community</div>
+          <div class="timeline-body">Launch Corporate Confessions series. 5+ collab posts. Email list to 500. Reach 3,500 followers.</div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot" style="background:var(--green);color:#000">5</div>
+        <div class="timeline-content">
+          <div class="timeline-title">First Product Launch</div>
+          <div class="timeline-body">Soft launch Money Playbook e-book to email list at $14.99. Target: 30 sales = $450 first revenue.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title" style="font-size:14px;border:none;padding:0 0 10px;margin-bottom:10px">
+        <span style="background:var(--green);color:#000;padding:2px 8px;border-radius:20px;font-size:11px">180 DAYS</span>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot" style="background:var(--accent);color:#fff">6</div>
+        <div class="timeline-line"></div>
+        <div class="timeline-content">
+          <div class="timeline-title">Scale + Diversify</div>
+          <div class="timeline-body">8K–12K followers. Newsletter running. $1K+/mo from products. First brand partnership.</div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot" style="background:var(--accent2);color:#fff">7</div>
+        <div class="timeline-content">
+          <div class="timeline-title">Platform Expansion</div>
+          <div class="timeline-body">LinkedIn content. YouTube Shorts. Podcast concept. Consider first masterclass ($97–$197).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="insight-green insight">
+    <strong>Final Synthesis:</strong> You are reaching 86,217 people monthly on a 2,203-follower account — that's extraordinary reach efficiency. Your content quality is proven (the personal posts hit 2,900+ views). The entire gap between where you are and 50K is <strong>infrastructure + positioning + the Story Sandwich formula</strong>. None of this requires production upgrades. It requires strategic decisions you can implement this week.
+  </div>
+</div>
+
+</main>
+
+<script>
+// NAV
+function show(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  event.target.closest('.nav-item').classList.add('active');
+}
+
+const C = { accent:'#6c8ef7', accent2:'#a78bfa', green:'#34d399', red:'#f87171', yellow:'#fbbf24', orange:'#fb923c', bg:'#1a1d27', border:'#2e3347', text:'#e2e8f0', muted:'#94a3b8' };
+Chart.defaults.color = C.muted;
+Chart.defaults.font.family = 'Inter, -apple-system, sans-serif';
+Chart.defaults.font.size = 12;
+
+// 1. Audience Pie
+new Chart(document.getElementById('audiencePie'), {
+  type: 'doughnut',
+  data: { labels: ['Non-Followers (95.9%)', 'Followers (4.1%)'],
+    datasets: [{ data: [95.9, 4.1], backgroundColor: [C.accent, C.accent2], borderWidth: 0, hoverOffset: 4 }] },
+  options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, cutout: '70%' }
+});
+
+// 2. Content Compare
+new Chart(document.getElementById('contentCompare'), {
+  type: 'bar',
+  data: {
+    labels: ['Personal Story', 'Pop Culture + Finance', 'Motivational', 'Educational Finance'],
+    datasets: [
+      { label: 'Avg Views', data: [2300, 1900, 1700, 577], backgroundColor: C.accent, borderRadius: 6 },
+      { label: 'Avg Interactions', data: [85, 49, 40, 14], backgroundColor: C.accent2, borderRadius: 6 }
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'top' } },
+    scales: { x: { grid: { color: C.border } }, y: { grid: { color: C.border } } } }
+});
+
+// 3. Interaction Breakdown
+new Chart(document.getElementById('interactionBreak'), {
+  type: 'bar',
+  data: {
+    labels: ['Skin Color\n(Personal)', 'Daily Reminder\n(Motivational)', 'Talk About Money\n(Carousel)', 'DCA Explainer\n(Educational)'],
+    datasets: [
+      { label: 'Likes', data: [36, 14, 12, 14], backgroundColor: C.green, borderRadius: 4, stack: 'a' },
+      { label: 'Comments', data: [0, 2, 0, 0], backgroundColor: C.yellow, borderRadius: 4, stack: 'a' },
+      { label: 'Saves', data: [3, 1, 1, 0], backgroundColor: C.accent2, borderRadius: 4, stack: 'a' },
+      { label: 'Shares', data: [8, 0, 0, 0], backgroundColor: C.orange, borderRadius: 4, stack: 'a' },
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'top' } },
+    scales: { x: { grid: { display: false } }, y: { grid: { color: C.border }, stacked: true } } }
+});
+
+// 4. Follower Gap
+new Chart(document.getElementById('followerGap'), {
+  type: 'bar',
+  data: {
+    labels: ['@justsrish', '@careerhannah', '@alex.petrakieva', '@your.richbff'],
+    datasets: [{ label: 'Followers', data: [2203, 173000, 469000, 3800000],
+      backgroundColor: [C.yellow, C.accent, C.accent2, C.green], borderRadius: 8 }]
+  },
+  options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } },
+    scales: { x: { grid: { color: C.border }, ticks: { callback: v => v >= 1000000 ? v/1000000+'M' : v >= 1000 ? v/1000+'K' : v } }, y: { grid: { display: false } } } }
+});
+
+// 5. Infra Radar
+new Chart(document.getElementById('infraRadar'), {
+  type: 'radar',
+  data: {
+    labels: ['Story Highlights', 'Email List', 'Lead Magnet', 'Paid Products', 'Series/Recurring', 'CTA Strategy', 'Bio Clarity'],
+    datasets: [
+      { label: '@justsrish', data: [0, 0, 0, 0, 3, 2, 4], borderColor: C.yellow, backgroundColor: 'rgba(251,191,36,0.1)', pointBackgroundColor: C.yellow },
+      { label: '@careerhannah', data: [9, 8, 8, 7, 9, 8, 9], borderColor: C.green, backgroundColor: 'rgba(52,211,153,0.1)', pointBackgroundColor: C.green },
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'top' } },
+    scales: { r: { min: 0, max: 10, grid: { color: C.border }, ticks: { display: false }, pointLabels: { font: { size: 11 } } } } }
+});
+
+// 6. Activity by Day
+new Chart(document.getElementById('activityDay'), {
+  type: 'bar',
+  data: {
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    datasets: [{ label: 'Active Followers', data: [208, 249, 283, 288, 242, 197, 200],
+      backgroundColor: ['rgba(108,142,247,0.5)','rgba(108,142,247,0.7)','rgba(108,142,247,0.9)','rgba(108,142,247,1)','rgba(108,142,247,0.65)','rgba(108,142,247,0.35)','rgba(108,142,247,0.38)'],
+      borderRadius: 8 }]
+  },
+  options: { plugins: { legend: { display: false } },
+    scales: { x: { grid: { display: false } }, y: { grid: { color: C.border }, min: 150 } } }
+});
+
+// 7. Format Dist
+new Chart(document.getElementById('formatDist'), {
+  type: 'doughnut',
+  data: { labels: ['Reels (98.6%)', 'Stories (1.3%)', 'Posts (0.1%)'],
+    datasets: [{ data: [98.6, 1.3, 0.1], backgroundColor: [C.accent, C.accent2, C.green], borderWidth: 0 }] },
+  options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, cutout: '65%' }
+});
+
+// 8. Engagement Quality
+new Chart(document.getElementById('engQuality'), {
+  type: 'doughnut',
+  data: { labels: ['Likes (passive)', 'Comments (active)', 'Saves (intent)', 'Shares (viral)'],
+    datasets: [{ data: [85, 5, 7, 3], backgroundColor: [C.accent, C.red, C.accent2, C.orange], borderWidth: 0 }] },
+  options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, cutout: '65%' }
+});
+
+// 9. Follower Split
+new Chart(document.getElementById('followerSplit'), {
+  type: 'bar',
+  data: {
+    labels: ['Skin Color\n(Personal)', 'Daily Reminder\n(Motivational)', 'Money Carousel\n(Carousel)', 'DCA\n(Educational)'],
+    datasets: [
+      { label: 'Followers', data: [31.5, 72.2, 73.3, 100], backgroundColor: C.accent2, borderRadius: 4, stack: 'a' },
+      { label: 'Non-Followers', data: [68.5, 27.8, 26.7, 0], backgroundColor: C.green, borderRadius: 4, stack: 'a' },
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'top' } },
+    scales: { x: { grid: { display: false } }, y: { grid: { color: C.border }, max: 100, ticks: { callback: v => v + '%' } } } }
+});
+
+// 10. Theme Resonance
+new Chart(document.getElementById('themeResonance'), {
+  type: 'bar',
+  data: {
+    labels: ['Personal', 'Pop Culture', 'Motivational', 'Finance Ed'],
+    datasets: [{ data: [9.2, 7.5, 6.8, 3.5],
+      backgroundColor: [C.green, C.accent, C.yellow, C.red], borderRadius: 8 }]
+  },
+  options: { indexAxis: 'y', plugins: { legend: { display: false } },
+    scales: { x: { grid: { color: C.border }, max: 10 }, y: { grid: { display: false } } } }
+});
+
+// 11. Content Mix
+new Chart(document.getElementById('contentMix'), {
+  type: 'bar',
+  data: {
+    labels: ['Personal Story', 'Finance Education', 'Pop Culture + Money', 'Motivational', 'CTA / Community'],
+    datasets: [
+      { label: 'Current %', data: [10, 60, 20, 10, 5], backgroundColor: 'rgba(248,113,113,0.7)', borderRadius: 4 },
+      { label: 'Recommended %', data: [40, 30, 20, 10, 10], backgroundColor: 'rgba(52,211,153,0.7)', borderRadius: 4 }
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'top' } },
+    scales: { x: { grid: { display: false } }, y: { grid: { color: C.border }, max: 70, ticks: { callback: v => v + '%' } } } }
+});
+
+// 12. Revenue Projection
+new Chart(document.getElementById('revProjection'), {
+  type: 'bar',
+  data: {
+    labels: ['Now', 'Month 1', 'Month 3', 'Month 6', 'Month 12'],
+    datasets: [{ label: 'Monthly Revenue ($)', data: [0, 0, 300, 1000, 5000],
+      backgroundColor: [C.red, C.red, C.yellow, C.accent, C.green], borderRadius: 8 }]
+  },
+  options: { plugins: { legend: { display: false } },
+    scales: { x: { grid: { display: false } }, y: { grid: { color: C.border }, ticks: { callback: v => '$' + v } } } }
+});
+
+// 13. ROI Timeline
+new Chart(document.getElementById('roiTimeline'), {
+  type: 'line',
+  data: {
+    labels: ['Now', 'Mo 1', 'Mo 2', 'Mo 3', 'Mo 6', 'Mo 9', 'Mo 12'],
+    datasets: [
+      { label: 'Conservative', data: [2203, 2500, 2900, 3400, 5500, 8000, 12000], borderColor: C.yellow, backgroundColor: 'transparent', tension: 0.4, pointRadius: 4 },
+      { label: 'With Strategy', data: [2203, 2800, 3600, 4800, 9000, 16000, 30000], borderColor: C.green, backgroundColor: 'transparent', tension: 0.4, pointRadius: 4 },
+      { label: 'Viral Scenario', data: [2203, 3500, 6000, 10000, 20000, 35000, 55000], borderColor: C.accent, backgroundColor: 'transparent', tension: 0.4, pointRadius: 4, borderDash: [5,5] }
+    ]
+  },
+  options: { plugins: { legend: { position: 'top' } },
+    scales: { x: { grid: { color: C.border } }, y: { grid: { color: C.border }, ticks: { callback: v => v >= 1000 ? v/1000+'K' : v } } } }
+});
+
+// 14. Growth Scenarios
+new Chart(document.getElementById('growthScenarios'), {
+  type: 'line',
+  data: {
+    labels: ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'],
+    datasets: [
+      { label: 'No changes (current)', data: [2203,2370,2540,2710,2880,3050,3220,3390,3560,3730,3900,4070], borderColor: C.red, backgroundColor: 'transparent', tension: 0.3 },
+      { label: 'With strategy applied', data: [2203,2800,3600,4700,6200,8000,10500,13500,17000,21000,26000,32000], borderColor: C.green, backgroundColor: 'rgba(52,211,153,0.05)', fill: true, tension: 0.3 },
+    ]
+  },
+  options: { plugins: { legend: { position: 'top' } },
+    scales: { x: { grid: { color: C.border } }, y: { grid: { color: C.border }, ticks: { callback: v => v >= 1000 ? v/1000+'K' : v } } } }
+});
+</script>
+</body>
+</html>
